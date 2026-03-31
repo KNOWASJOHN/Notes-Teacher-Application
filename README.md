@@ -1,43 +1,47 @@
 # Class Notes — Teacher Portal
 
-Teacher portal implementation with role-based routing in a single Flutter app.
+## Overview
+This module implements the teacher experience within the Class Notes ecosystem. It relies on the same Flutter codebase but surfaces dedicated controls and navigation for users with the `teacher` role, enabling them to eventually manage subjects, units, and associated resources.
 
-## Run
+## Features
+- **Role-gated access:** Auth flow inspects `profiles.role` and redirects teachers into the `TeacherShellPage`, preventing student accounts from reaching admin surfaces.
+- **Shared login:** Reuses the same Supabase credential management and authentication UI as the student app for consistency.
+- **Modular teacher shell:** Tabs within `lib/pages/teacher/` prepare the portal for CRUD operations, uploads, and analytics once backend writes are added.
 
-Set Supabase credentials in `.env` at project root:
+## Backend Integration
+- **Supabase configuration:** Both the teacher portal and student app consume `SUPABASE_URL`/`SUPABASE_ANON_KEY` supplied via `.env` or `--dart-define`.
+- **Schema adjustments:** `teacher/supabase/teacher_portal.sql` augments `public.profiles` with a non-null `role` column (defaulting to `student`) and redefines the `handle_new_user()` trigger to insert/update profiles with metadata supplied by Supabase Auth.
+- **Teacher promotion:** Admins manually set `profiles.role = 'teacher'` inside Supabase so the Flutter gate can surface the teacher shell; this keeps the backend flexible while the UI matures.
 
-```dotenv
-SUPABASE_URL=YOUR_URL
-SUPABASE_ANON_KEY=YOUR_KEY
+## Setup
+### Environment
+Create a `.env` at the project root (or pass via `--dart-define`):
+```env
+SUPABASE_URL=https://<your-project>.supabase.co
+SUPABASE_ANON_KEY=<anon-key>
 ```
 
-Then run:
-
+### Installation & Run
 ```bash
+cd teacher
+flutter pub get
 flutter run
 ```
+The app still boots without credentials, but login and Supabase reads will remain disabled until valid keys are configured.
 
-Optional fallback: pass values with `--dart-define`.
-
+### Optional launch (avoid storing credentials)
 ```bash
 flutter run \
-	--dart-define=SUPABASE_URL=YOUR_URL \
-	--dart-define=SUPABASE_ANON_KEY=YOUR_KEY
+  --dart-define=SUPABASE_URL=https://<your-project>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<anon-key>
 ```
 
-Without these values, the app still opens but login is disabled.
+## Supabase SQL
+Apply the SQL in `teacher/supabase/teacher_portal.sql` via the Supabase SQL editor to ensure:
+1. `profiles.role` exists with `DEFAULT 'student'`.
+2. `handle_new_user()` creates/refreshes a matching profile row on every auth signup.
 
-## Supabase setup
-
-Run SQL in [supabase/teacher_portal.sql](supabase/teacher_portal.sql) to:
-
-- add `profiles.role` with default `'student'`
-- ensure `handle_new_user()` inserts `role: 'student'`
-
-Promote teachers manually by setting `profiles.role = 'teacher'`.
-
-## Implemented pages
-
-- Role-based auth gate in [lib/main.dart](lib/main.dart)
-- Login in [lib/pages/login_page.dart](lib/pages/login_page.dart)
-- Teacher shell and tabs in [lib/pages/teacher](lib/pages/teacher)
+## Next Steps
+- Expand the teacher shell with uploads for notes/past papers.
+- Wire Supabase mutations so teachers can seed subjects/units.
+- Introduce RBAC policies to protect management endpoints as new backend features are added.
